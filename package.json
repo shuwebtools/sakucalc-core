@@ -1,0 +1,38 @@
+{
+  "name": "sakucalc-core",
+  "version": "0.1.0",
+  "description": "Zero-dependency TypeScript core calculation utilities for Japanese calendar (wareki/hayauumare), labor law paid leave (yukyu), tsubo/tatami area conversion, consumption tax (invoice rounding), and weighted bill splitting.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "homepage": "https://sakucalc.com/",
+  "keywords": [
+    "typescript",
+    "wareki",
+    "seireki",
+    "hayauumare",
+    "yukyu",
+    "tsubo",
+    "tatami",
+    "consumption-tax",
+    "invoice",
+    "warikan",
+    "japanese-utilities"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/core.test.ts",
+    "build": "tsc -p tsconfig.json"
+  }
+}
