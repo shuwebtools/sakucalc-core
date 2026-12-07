@@ -19,8 +19,8 @@ export const ERA_DEFS: readonly EraDefinition[] = [
     minYear: 1,
     maxYear: 99,
     startYmd: 20190501,
-    endYmd: 99991231,
-    rangeNote: "2019年5月1日以降",
+    endYmd: 21171231,
+    rangeNote: "2019年5月1日〜2117年12月31日（令和99年）",
   },
   {
     key: "heisei",
@@ -80,31 +80,35 @@ function toUtcMidnightMs(d: Date): number {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-export function toWareki(y: number, m: number, d: number): string {
-  const ymd = y * 10000 + m * 100 + d;
-  if (ymd >= 20190501) {
-    const n = y - 2018;
-    return `令和${n === 1 ? "元" : n}年`;
+function isValidYmd(y: number, m: number, d: number): boolean {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) {
+    return false;
   }
-  if (ymd >= 19890108) {
-    const n = y - 1988;
-    return `平成${n === 1 ? "元" : n}年`;
-  }
-  if (ymd >= 19261225) {
-    const n = y - 1925;
-    return `昭和${n === 1 ? "元" : n}年`;
-  }
-  if (ymd >= 19120730) {
-    const n = y - 1911;
-    return `大正${n === 1 ? "元" : n}年`;
-  }
-  if (ymd >= 18680125) {
-    const n = y - 1867;
-    return `明治${n === 1 ? "元" : n}年`;
-  }
-  return `${y}年`;
+  if (m < 1 || m > 12) return false;
+  const maxDay = getDaysInMonth(y, m);
+  return d >= 1 && d <= maxDay;
 }
 
+/**
+ * 西暦（大正〜令和99年）を和暦文字列へ変換する。
+ * 存在しない日付や対象範囲外は null を返す。
+ */
+export function toWareki(y: number, m: number, d: number): string | null {
+  if (!isValidYmd(y, m, d)) return null;
+  const ymd = y * 10000 + m * 100 + d;
+  for (const def of ERA_DEFS) {
+    if (ymd >= def.startYmd && ymd <= def.endYmd) {
+      const n = y - def.offset;
+      return `${def.label}${n === 1 ? "元" : n}年`;
+    }
+  }
+  return null;
+}
+
+/**
+ * 和暦（大正〜令和99年）を西暦へ変換する。
+ * 存在しない和暦日付や対象範囲外は null を返す。
+ */
 export function warekiToSeireki(
   era: EraKey,
   eraYear: number,
@@ -116,11 +120,9 @@ export function warekiToSeireki(
   if (!Number.isInteger(eraYear) || eraYear < def.minYear || eraYear > def.maxYear) {
     return null;
   }
-  if (!Number.isInteger(month) || month < 1 || month > 12) return null;
 
   const year = def.offset + eraYear;
-  const maxDay = getDaysInMonth(year, month);
-  if (!Number.isInteger(day) || day < 1 || day > maxDay) return null;
+  if (!isValidYmd(year, month, day)) return null;
 
   const ymd = year * 10000 + month * 100 + day;
   if (ymd < def.startYmd || ymd > def.endYmd) return null;
@@ -155,10 +157,22 @@ export function addYearsMonths(base: Date, addY: number, addM: number): Date {
   return result;
 }
 
+/**
+ * 2つの日付の年月日の差（older <= newer）を求める。
+ * Invalid Date または newer < older の場合は null を返す。
+ * うるう日（2月29日）を平年2月28日で評価する場合は月末クランプにより満年齢を繰り上げる。
+ */
 export function calcExactAgeDiff(
   older: Date,
   newer: Date
-): { years: number; months: number; days: number; totalDays: number } {
+): { years: number; months: number; days: number; totalDays: number } | null {
+  if (Number.isNaN(older.getTime()) || Number.isNaN(newer.getTime())) {
+    return null;
+  }
+  if (toUtcMidnightMs(newer) < toUtcMidnightMs(older)) {
+    return null;
+  }
+
   let years = newer.getFullYear() - older.getFullYear();
   let months = newer.getMonth() - older.getMonth();
   if (months < 0) {
@@ -208,6 +222,6 @@ export function getSchoolMilestones(birthDate: Date): SchoolMilestone[] {
 
   return defs.map((item) => ({
     ...item,
-    wareki: `${toWareki(item.year, item.month, 1)}${item.month}月`,
+    wareki: `${toWareki(item.year, item.month, 1) ?? `${item.year}年`}${item.month}月`,
   }));
 }
