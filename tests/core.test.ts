@@ -37,6 +37,7 @@ test("wareki-age: 改元日境界と存在しない和暦・西暦日付の判�
   assert.equal(toWareki(2019, 5, 1), "令和元年");
   assert.equal(toWareki(1989, 1, 7), "昭和64年");
   assert.equal(toWareki(1989, 1, 8), "平成元年");
+  assert.equal(toWareki(2117, 12, 31), "令和99年");
   // 存在しない西暦日付・対象範囲外は null（双方向で対称）
   assert.equal(toWareki(2019, 4, 31), null);
   assert.equal(toWareki(1912, 7, 29), null);
@@ -87,10 +88,7 @@ test("wareki-age: 月末・うるう日の加算と満年齢差分", () => {
   const leapBirth = new Date(2000, 1, 29);
   const ref = new Date(2025, 1, 28);
   const diff = calcExactAgeDiff(leapBirth, ref);
-  assert.ok(diff !== null);
-  assert.equal(diff.years, 25);
-  assert.equal(diff.months, 0);
-  assert.equal(diff.days, 0);
+  assert.deepEqual(diff, { years: 25, months: 0, days: 0, totalDays: 9131 });
 
   // 夏時間切替日（2025-03-09 → 2025-03-10）でも日数がずれないこと
   const dstStart = parseIsoDate("2025-03-09")!;
@@ -103,6 +101,16 @@ test("wareki-age: 月末・うるう日の加算と満年齢差分", () => {
   // 基準日が誕生日前・Invalid Date は null
   assert.equal(calcExactAgeDiff(dstNext, dstStart), null);
   assert.equal(calcExactAgeDiff(new Date("invalid"), dstNext), null);
+
+  // 西暦 0000〜0099 年の ISO 日付解析と 0099-12-31 → 0100-01-01 の年齢差
+  const year99End = parseIsoDate("0099-12-31")!;
+  const year100Start = parseIsoDate("0100-01-01")!;
+  assert.deepEqual(calcExactAgeDiff(year99End, year100Start), {
+    years: 0,
+    months: 0,
+    days: 1,
+    totalDays: 1,
+  });
 
   // 西暦 0000〜0099 年の ISO 日付解析（99年が1999年に化けないこと）
   const year99 = parseIsoDate("0099-01-01");

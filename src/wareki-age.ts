@@ -77,7 +77,10 @@ export function parseIsoDate(str: string): Date | null {
 }
 
 function toUtcMidnightMs(d: Date): number {
-  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const utc = new Date(0);
+  utc.setUTCFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+  utc.setUTCHours(0, 0, 0, 0);
+  return utc.getTime();
 }
 
 function isValidYmd(y: number, m: number, d: number): boolean {
