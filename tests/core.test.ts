@@ -9,6 +9,7 @@ import {
   getAcademicBaseYear,
   getSchoolMilestones,
   addYearsMonths,
+  addYearsMonthsForAge,
   calcExactAgeDiff,
 } from "../src/wareki-age.ts";
 import {
@@ -85,10 +86,43 @@ test("wareki-age: 月末・うるう日の加算と満年齢差分", () => {
   assert.equal(plus1m.getMonth(), 1);
   assert.equal(plus1m.getDate(), 28);
 
+  // 日付の開始時点（0:00）基準では、応当日がない場合は末日24時＝翌月1日0時
+  const plus1mAge = addYearsMonthsForAge(jan31, 0, 1);
+  assert.equal(plus1mAge.getFullYear(), 2025);
+  assert.equal(plus1mAge.getMonth(), 2);
+  assert.equal(plus1mAge.getDate(), 1);
+
   const leapBirth = new Date(2000, 1, 29);
-  const ref = new Date(2025, 1, 28);
-  const diff = calcExactAgeDiff(leapBirth, ref);
-  assert.deepEqual(diff, { years: 25, months: 0, days: 0, totalDays: 9131 });
+  // 平年：2月28日はまだ満25歳にならず、3月1日（2月28日24時＝3月1日0時）で加齢
+  assert.deepEqual(calcExactAgeDiff(leapBirth, new Date(2025, 1, 28)), {
+    years: 24,
+    months: 11,
+    days: 30,
+    totalDays: 9131,
+  });
+  assert.deepEqual(calcExactAgeDiff(leapBirth, new Date(2025, 2, 1)), {
+    years: 25,
+    months: 0,
+    days: 0,
+    totalDays: 9132,
+  });
+  // うるう年：2月28日は23歳、2月29日で24歳
+  assert.deepEqual(calcExactAgeDiff(leapBirth, new Date(2024, 1, 28)), {
+    years: 23,
+    months: 11,
+    days: 30,
+    totalDays: 8765,
+  });
+  assert.deepEqual(calcExactAgeDiff(leapBirth, new Date(2024, 1, 29)), {
+    years: 24,
+    months: 0,
+    days: 0,
+    totalDays: 8766,
+  });
+  // 4月2日生まれも同じく「日付の開始時点（0:00）」で4月2日に加齢
+  const apr2Birth = new Date(2000, 3, 2);
+  assert.equal(calcExactAgeDiff(apr2Birth, new Date(2025, 3, 1))?.years, 24);
+  assert.equal(calcExactAgeDiff(apr2Birth, new Date(2025, 3, 2))?.years, 25);
 
   // 夏時間切替日（2025-03-09 → 2025-03-10）でも日数がずれないこと
   const dstStart = parseIsoDate("2025-03-09")!;

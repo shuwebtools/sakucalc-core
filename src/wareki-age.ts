@@ -149,6 +149,9 @@ export function getAcademicBaseYear(birthDate: Date): number {
     : birthDate.getFullYear();
 }
 
+/**
+ * 月末クランプ付きの年月加算（移動先の月にその日が存在しない場合は月末日へ丸める）。
+ */
 export function addYearsMonths(base: Date, addY: number, addM: number): Date {
   const totalM = base.getMonth() + addM;
   const targetY = base.getFullYear() + addY + Math.floor(totalM / 12);
@@ -161,9 +164,34 @@ export function addYearsMonths(base: Date, addY: number, addM: number): Date {
 }
 
 /**
+ * 満年齢・経過年月判定用の年月加算（日付の開始時点 0:00 基準）。
+ * 移動先の月に応当日がない場合（例：うるう日 2/29 の平年、1/31 の 2 月など）は、
+ * 民法第143条第2項の「末日24時満了＝翌月1日0時」に合わせて翌月1日へ繰り送る。
+ */
+export function addYearsMonthsForAge(
+  base: Date,
+  addY: number,
+  addM: number
+): Date {
+  const totalM = base.getMonth() + addM;
+  const targetY = base.getFullYear() + addY + Math.floor(totalM / 12);
+  const targetM = ((totalM % 12) + 12) % 12;
+  const maxD = getDaysInMonth(targetY, targetM + 1);
+  const result = new Date(0);
+  if (base.getDate() > maxD) {
+    result.setFullYear(targetY, targetM + 1, 1);
+  } else {
+    result.setFullYear(targetY, targetM, base.getDate());
+  }
+  result.setHours(0, 0, 0, 0);
+  return result;
+}
+
+/**
  * 2つの日付の年月日の差（older <= newer）を求める。
  * Invalid Date または newer < older の場合は null を返す。
- * うるう日（2月29日）を平年2月28日で評価する場合は月末クランプにより満年齢を繰り上げる。
+ * 基準日の開始時点（0:00）で満了を判定するため、うるう日（2月29日）生まれは
+ * 平年の2月28日24時（＝3月1日0時）を境界として3月1日に加齢する。
  */
 export function calcExactAgeDiff(
   older: Date,
@@ -183,14 +211,14 @@ export function calcExactAgeDiff(
     months += 12;
   }
 
-  let anchor = addYearsMonths(older, years, months);
+  let anchor = addYearsMonthsForAge(older, years, months);
   if (toUtcMidnightMs(anchor) > toUtcMidnightMs(newer)) {
     months -= 1;
     if (months < 0) {
       years -= 1;
       months += 12;
     }
-    anchor = addYearsMonths(older, years, months);
+    anchor = addYearsMonthsForAge(older, years, months);
   }
 
   const days = Math.max(
